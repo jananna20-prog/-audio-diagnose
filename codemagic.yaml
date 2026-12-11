@@ -1,0 +1,119 @@
+workflows:
+  audio-diagnose-simulator:
+    name: Audio-Diagnose 1.0.0 - Simulator Build
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+    scripts:
+    - name: Archiv prüfen und Xcode-Projekt erzeugen
+      script: |
+        set -eu
+        python3 - <<'PYCODE'
+        from pathlib import Path
+        import zipfile, hashlib, shutil, os, re
+        archive=Path('Audio-Diagnose-Update.zip')
+        assert archive.is_file(), 'Diagnose-Archiv fehlt'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '84aa1744176601da9f61b9e9d94836a593da6fdcc23d0b5900d8f919ea85c3ed', 'Falsches Archiv'
+        root=Path('diagnostic-build')
+        if root.exists(): shutil.rmtree(root)
+        root.mkdir()
+        with zipfile.ZipFile(archive) as z:
+            assert z.testzip() is None
+            assert 'project.yml' in z.namelist()
+            for name in z.namelist():
+                assert name == 'project.yml' or name.startswith('AudioDiagnose/')
+                assert not Path(name).is_absolute() and '..' not in Path(name).parts
+            z.extractall(root)
+        number=os.environ.get('PROJECT_BUILD_NUMBER') or os.environ.get('BUILD_NUMBER') or '1'
+        assert number.isdigit() and int(number)>0
+        project=root/'project.yml'
+        s=project.read_text()
+        s,n=re.subn(r"CURRENT_PROJECT_VERSION: '[0-9]+'", "CURRENT_PROJECT_VERSION: '"+number+"'", s)
+        assert n==1
+        project.write_text(s)
+        print('Diagnose-Archiv und Buildnummer geprüft')
+        PYCODE
+        command -v xcodegen >/dev/null || brew install xcodegen
+        cd diagnostic-build
+        xcodegen generate
+        xcodebuild -list -project AudioDiagnose.xcodeproj
+    - name: Ohne Signierung für Simulator kompilieren
+      script: |
+        cd diagnostic-build
+        xcodebuild -project AudioDiagnose.xcodeproj -scheme AudioDiagnose -configuration Debug -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath derived CODE_SIGNING_ALLOWED=NO build
+    artifacts:
+    - diagnostic-build/derived/Build/Products/Debug-iphonesimulator/*.app
+  audio-diagnose-testflight:
+    name: Audio-Diagnose 1.0.0 - TestFlight intern
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: de.jhomann.audiodiagnose
+    scripts:
+    - name: Archiv prüfen und Xcode-Projekt erzeugen
+      script: |
+        set -eu
+        python3 - <<'PYCODE'
+        from pathlib import Path
+        import zipfile, hashlib, shutil, os, re
+        archive=Path('Audio-Diagnose-Update.zip')
+        assert archive.is_file(), 'Diagnose-Archiv fehlt'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '84aa1744176601da9f61b9e9d94836a593da6fdcc23d0b5900d8f919ea85c3ed', 'Falsches Archiv'
+        root=Path('diagnostic-build')
+        if root.exists(): shutil.rmtree(root)
+        root.mkdir()
+        with zipfile.ZipFile(archive) as z:
+            assert z.testzip() is None
+            assert 'project.yml' in z.namelist()
+            for name in z.namelist():
+                assert name == 'project.yml' or name.startswith('AudioDiagnose/')
+                assert not Path(name).is_absolute() and '..' not in Path(name).parts
+            z.extractall(root)
+        number=os.environ.get('PROJECT_BUILD_NUMBER') or os.environ.get('BUILD_NUMBER') or '1'
+        assert number.isdigit() and int(number)>0
+        project=root/'project.yml'
+        s=project.read_text()
+        s,n=re.subn(r"CURRENT_PROJECT_VERSION: '[0-9]+'", "CURRENT_PROJECT_VERSION: '"+number+"'", s)
+        assert n==1
+        project.write_text(s)
+        print('Diagnose-Archiv und Buildnummer geprüft')
+        PYCODE
+        command -v xcodegen >/dev/null || brew install xcodegen
+        cd diagnostic-build
+        xcodegen generate
+        xcodebuild -list -project AudioDiagnose.xcodeproj
+    - name: Separate Signierung und IPA erstellen
+      script: |
+        cd diagnostic-build
+        xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+        xcode-project build-ipa --project AudioDiagnose.xcodeproj --scheme AudioDiagnose
+    - name: IPA prüfen
+      script: |
+        python3 - <<'PYCODE'
+        from pathlib import Path
+        import zipfile, plistlib
+        files=list(Path('diagnostic-build/build/ios/ipa').glob('*.ipa'))
+        assert len(files)==1, files
+        with zipfile.ZipFile(files[0]) as z:
+            names=[n for n in z.namelist() if n.startswith('Payload/') and n.count('/')==2 and n.endswith('.app/Info.plist')]
+            assert len(names)==1
+            p=plistlib.loads(z.read(names[0]))
+            assert p['CFBundleIdentifier']=='de.jhomann.audiodiagnose'
+            assert p['CFBundleShortVersionString']=='1.0.0'
+            assert {1,2} <= set(p['UIDeviceFamily'])
+            assert p.get('NSMicrophoneUsageDescription')
+        print('Separate Diagnose-App verifiziert')
+        PYCODE
+    artifacts:
+    - diagnostic-build/build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
