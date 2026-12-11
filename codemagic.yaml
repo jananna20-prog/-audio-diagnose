@@ -14,7 +14,7 @@ workflows:
         import zipfile, hashlib, shutil, os, re
         archive=Path('Audio-Diagnose-Update.zip')
         assert archive.is_file(), 'Diagnose-Archiv fehlt'
-        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '84aa1744176601da9f61b9e9d94836a593da6fdcc23d0b5900d8f919ea85c3ed', 'Falsches Archiv'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '1afb04b327af5d81d6a59f69a6495f7df1e8417904c59646235eab394e8e3300', 'Falsches Archiv'
         root=Path('diagnostic-build')
         if root.exists(): shutil.rmtree(root)
         root.mkdir()
@@ -64,7 +64,7 @@ workflows:
         import zipfile, hashlib, shutil, os, re
         archive=Path('Audio-Diagnose-Update.zip')
         assert archive.is_file(), 'Diagnose-Archiv fehlt'
-        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '84aa1744176601da9f61b9e9d94836a593da6fdcc23d0b5900d8f919ea85c3ed', 'Falsches Archiv'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '1afb04b327af5d81d6a59f69a6495f7df1e8417904c59646235eab394e8e3300', 'Falsches Archiv'
         root=Path('diagnostic-build')
         if root.exists(): shutil.rmtree(root)
         root.mkdir()
@@ -108,6 +108,9 @@ workflows:
             assert p['CFBundleShortVersionString']=='1.0.0'
             assert {1,2} <= set(p['UIDeviceFamily'])
             assert p.get('NSMicrophoneUsageDescription')
+            orientations={'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationPortraitUpsideDown', 'UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeRight'}
+            assert orientations <= set(p.get('UISupportedInterfaceOrientations',[])), 'Basis-Ausrichtungen fehlen'
+            assert orientations <= set(p.get('UISupportedInterfaceOrientations~ipad',[])), 'iPad-Ausrichtungen fehlen'
         print('Separate Diagnose-App verifiziert')
         PYCODE
     artifacts:
