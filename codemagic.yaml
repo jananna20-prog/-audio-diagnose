@@ -1,6 +1,6 @@
 workflows:
   audio-diagnose-simulator:
-    name: Audio-Diagnose 1.0.0 - Simulator Build
+    name: Audio-Diagnose 1.0.1 - Simulator Build
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -14,7 +14,7 @@ workflows:
         import zipfile, hashlib, shutil, os, re
         archive=Path('Audio-Diagnose-Update.zip')
         assert archive.is_file(), 'Diagnose-Archiv fehlt'
-        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '1afb04b327af5d81d6a59f69a6495f7df1e8417904c59646235eab394e8e3300', 'Falsches Archiv'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == 'be62656bec914084f83682aca0c236a3e5b55e191facf5cbdcf2a7a3fe64b60c', 'Falsches Archiv'
         root=Path('diagnostic-build')
         if root.exists(): shutil.rmtree(root)
         root.mkdir()
@@ -45,7 +45,7 @@ workflows:
     artifacts:
     - diagnostic-build/derived/Build/Products/Debug-iphonesimulator/*.app
   audio-diagnose-testflight:
-    name: Audio-Diagnose 1.0.0 - TestFlight intern
+    name: Audio-Diagnose 1.0.1 - TestFlight intern
     instance_type: mac_mini_m2
     max_build_duration: 45
     integrations:
@@ -64,7 +64,7 @@ workflows:
         import zipfile, hashlib, shutil, os, re
         archive=Path('Audio-Diagnose-Update.zip')
         assert archive.is_file(), 'Diagnose-Archiv fehlt'
-        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '1afb04b327af5d81d6a59f69a6495f7df1e8417904c59646235eab394e8e3300', 'Falsches Archiv'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == 'be62656bec914084f83682aca0c236a3e5b55e191facf5cbdcf2a7a3fe64b60c', 'Falsches Archiv'
         root=Path('diagnostic-build')
         if root.exists(): shutil.rmtree(root)
         root.mkdir()
@@ -105,7 +105,7 @@ workflows:
             assert len(names)==1
             p=plistlib.loads(z.read(names[0]))
             assert p['CFBundleIdentifier']=='de.jhomann.audiodiagnose'
-            assert p['CFBundleShortVersionString']=='1.0.0'
+            assert p['CFBundleShortVersionString']=='1.0.1'
             assert {1,2} <= set(p['UIDeviceFamily'])
             assert p.get('NSMicrophoneUsageDescription')
             orientations={'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationPortraitUpsideDown', 'UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeRight'}
