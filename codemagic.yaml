@@ -1,6 +1,6 @@
 workflows:
   audio-diagnose-simulator:
-    name: Audio-Diagnose 1.0.1 - Simulator Build
+    name: Audio-Diagnose 1.0.2 - Simulator Build
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -14,13 +14,14 @@ workflows:
         import zipfile, hashlib, shutil, os, re
         archive=Path('Audio-Diagnose-Update.zip')
         assert archive.is_file(), 'Diagnose-Archiv fehlt'
-        assert hashlib.sha256(archive.read_bytes()).hexdigest() == 'be62656bec914084f83682aca0c236a3e5b55e191facf5cbdcf2a7a3fe64b60c', 'Falsches Archiv'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '0ae735a4c05c358741a0f7a54f27cc0f96bfd47b09e6d9574118397c45fa87fa', 'Falsches Archiv'
         root=Path('diagnostic-build')
         if root.exists(): shutil.rmtree(root)
         root.mkdir()
         with zipfile.ZipFile(archive) as z:
             assert z.testzip() is None
             assert 'project.yml' in z.namelist()
+            assert {'AudioDiagnose/Samples/Sprachprobe.wav', 'AudioDiagnose/Samples/Sprachprobe.mp3'} <= set(z.namelist())
             for name in z.namelist():
                 assert name == 'project.yml' or name.startswith('AudioDiagnose/')
                 assert not Path(name).is_absolute() and '..' not in Path(name).parts
@@ -45,7 +46,7 @@ workflows:
     artifacts:
     - diagnostic-build/derived/Build/Products/Debug-iphonesimulator/*.app
   audio-diagnose-testflight:
-    name: Audio-Diagnose 1.0.1 - TestFlight intern
+    name: Audio-Diagnose 1.0.2 - TestFlight intern
     instance_type: mac_mini_m2
     max_build_duration: 45
     integrations:
@@ -64,13 +65,14 @@ workflows:
         import zipfile, hashlib, shutil, os, re
         archive=Path('Audio-Diagnose-Update.zip')
         assert archive.is_file(), 'Diagnose-Archiv fehlt'
-        assert hashlib.sha256(archive.read_bytes()).hexdigest() == 'be62656bec914084f83682aca0c236a3e5b55e191facf5cbdcf2a7a3fe64b60c', 'Falsches Archiv'
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == '0ae735a4c05c358741a0f7a54f27cc0f96bfd47b09e6d9574118397c45fa87fa', 'Falsches Archiv'
         root=Path('diagnostic-build')
         if root.exists(): shutil.rmtree(root)
         root.mkdir()
         with zipfile.ZipFile(archive) as z:
             assert z.testzip() is None
             assert 'project.yml' in z.namelist()
+            assert {'AudioDiagnose/Samples/Sprachprobe.wav', 'AudioDiagnose/Samples/Sprachprobe.mp3'} <= set(z.namelist())
             for name in z.namelist():
                 assert name == 'project.yml' or name.startswith('AudioDiagnose/')
                 assert not Path(name).is_absolute() and '..' not in Path(name).parts
@@ -105,9 +107,11 @@ workflows:
             assert len(names)==1
             p=plistlib.loads(z.read(names[0]))
             assert p['CFBundleIdentifier']=='de.jhomann.audiodiagnose'
-            assert p['CFBundleShortVersionString']=='1.0.1'
+            assert p['CFBundleShortVersionString']=='1.0.2'
             assert {1,2} <= set(p['UIDeviceFamily'])
             assert p.get('NSMicrophoneUsageDescription')
+            for ext in ('wav', 'mp3'):
+                assert names[0].rsplit('/', 1)[0] + '/Sprachprobe.' + ext in z.namelist(), 'Sprachdatei fehlt in IPA: ' + ext
             orientations={'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationPortraitUpsideDown', 'UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeRight'}
             assert orientations <= set(p.get('UISupportedInterfaceOrientations',[])), 'Basis-Ausrichtungen fehlen'
             assert orientations <= set(p.get('UISupportedInterfaceOrientations~ipad',[])), 'iPad-Ausrichtungen fehlen'
